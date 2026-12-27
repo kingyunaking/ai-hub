@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>AI 모아보기</title>
+<meta name="description" content="질문 한 번으로 Claude와 ChatGPT의 답을 나란히 보고, Muse와 피클에는 복사해 붙여 넣는 앱.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="AI 모아보기">
+<meta name="theme-color" content="#00a86b">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#04140d);--ink:light-dark(#0b0b0b,#eef7f2);
+  --muted:light-dark(#5b5b5b,#9fb7aa);--line:light-dark(#e6e6e6,#163126);
+  --green:#00a86b;--pink:light-dark(#ffd6e0,#4a2530);--card:light-dark(#f6f6f4,#0a2219);
+  --bubble:light-dark(#ffffff,#0f2c21)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;overflow:hidden;display:flex;flex-direction:column}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 16px;background:var(--card)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+
+header{padding:calc(env(safe-area-inset-top) + 10px) 16px 0;background:var(--green);color:#04140d}
+.top{display:flex;align-items:center;gap:8px;max-width:1240px;margin:0 auto}
+h1{font-size:26px;line-height:1.05;font-weight:800;margin:0;flex:1}
+.top button{background:#04140d;color:#fff;font-weight:600}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:12px 0 0;max-width:1240px;margin:0 auto;scrollbar-width:none}
+.tabs button{flex:none;background:transparent;color:#04140d;border-radius:12px 12px 0 0;font-weight:600;display:flex;align-items:center;gap:6px}
+.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+.dot{width:10px;height:10px;border-radius:50%;background:currentColor;opacity:.35}
+.dot.busy{opacity:1;background:#ffd6e0;animation:p 1s infinite}
+@keyframes p{50%{opacity:.3}}
+
+main{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+main::-webkit-scrollbar,.tabs::-webkit-scrollbar{display:none}
+.panel{flex:0 0 100%;scroll-snap-align:start;overflow-y:auto;padding:16px max(16px,calc((100% - 760px)/2)) 24px;-webkit-overflow-scrolling:touch}
+@media(min-width:1000px){
+  main{scroll-snap-type:none;overflow:hidden}
+  .panel{flex:1 1 0;padding:16px;border-inline-end:1px solid var(--line)}
+  .tabs{display:none}
+}
+.ph{display:flex;align-items:baseline;gap:8px;margin-bottom:12px}
+.ph h2{margin:0;font-size:20px;font-weight:800}
+.ph small{color:var(--muted);font-size:13px}
+.empty{color:var(--muted);padding:24px 0}
+.msg{margin:0 0 12px;padding:12px 14px;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.u{background:var(--pink);margin-left:18%}
+.msg.a{background:var(--card)}
+.msg.err{background:transparent;border:2px solid #d33;color:#d33}
+.msg .act{display:flex;gap:8px;margin-top:8px}
+.msg .act button{min-height:36px;padding:0 12px;font-size:14px;background:var(--bubble)}
+.relay{background:var(--card);border-radius:14px;padding:14px;margin-bottom:12px}
+.relay p{margin:0 0 10px}
+.relay .q{background:var(--bubble);border-radius:10px;padding:10px;white-space:pre-wrap;margin-bottom:10px}
+.relay button{background:var(--green);color:#04140d;font-weight:600}
+
+form.composer{border-top:1px solid var(--line);padding:10px 12px calc(env(safe-area-inset-bottom) + 10px);background:var(--bg)}
+.crow{display:flex;gap:8px;max-width:1240px;margin:0 auto;align-items:flex-end}
+textarea{flex:1;resize:none;font-size:16px;border:2px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--card);max-height:40vh;min-height:48px}
+#send{background:var(--green);color:#04140d;font-weight:800;min-height:48px}
+#send:disabled{opacity:.5}
+.targets{display:flex;flex-wrap:wrap;gap:6px 14px;max-width:1240px;margin:0 auto 8px;font-size:14px;color:var(--muted)}
+.targets label{display:flex;align-items:center;gap:6px;min-height:32px}
+.targets input{width:20px;height:20px;accent-color:var(--green)}
+
+dialog{border:0;border-radius:18px;padding:0;width:min(560px,94vw);max-height:90vh;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#0008}
+.dlg{padding:20px;overflow-y:auto;max-height:90vh}
+.dlg h2{margin:0 0 6px;font-size:24px;font-weight:800}
+.dlg h3{margin:20px 0 6px;font-size:17px}
+.dlg label{display:block;font-size:14px;color:var(--muted);margin:8px 0 4px}
+.dlg input,.dlg select{width:100%;min-height:44px;font-size:16px;border:2px solid var(--line);border-radius:12px;padding:0 12px;background:var(--card)}
+.dlg p{margin:4px 0;font-size:14px;color:var(--muted)}
+.dlg .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+.dlg .primary{background:var(--green);color:#04140d;font-weight:800}
+.note{background:var(--pink);color:var(--ink);border-radius:12px;padding:10px 12px;font-size:14px;margin-top:10px}
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 96px);transform:translateX(-50%);background:#04140d;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){.dot.busy{animation:none}#toast{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>AI 모아보기</h1>
+    <button id="newchat" type="button">새 대화</button>
+    <button id="openset" type="button">설정</button>
+  </div>
+  <nav class="tabs" id="tabs" role="tablist"></nav>
+</header>
+
+<main id="main"></main>
+
+<form class="composer" id="composer">
+  <div class="targets" id="targets"></div>
+  <div class="crow">
+    <textarea id="q" rows="1" placeholder="모든 AI에게 물어보기" aria-label="질문"></textarea>
+    <button id="send" type="submit">보내기</button>
+  </div>
+</form>
+
+<dialog id="settings">
+  <form class="dlg" method="dialog" id="setform">
+    <h2>설정</h2>
+    <p>키는 이 기기의 브라우저에만 저장되고, 각 AI 회사 서버로만 전송돼요.</p>
+
+    <h3>Claude</h3>
+    <label for="k-claude">Anthropic API 키 (console.anthropic.com)</label>
+    <input id="k-claude" type="password" autocomplete="off" placeholder="sk-ant-...">
+    <label for="m-claude">모델</label>
+    <select id="m-claude"></select>
+
+    <h3>ChatGPT</h3>
+    <label for="k-openai">OpenAI API 키 (platform.openai.com)</label>
+    <input id="k-openai" type="password" autocomplete="off" placeholder="sk-...">
+    <label for="m-openai">모델</label>
+    <select id="m-openai"></select>
+    <button type="button" id="loadmodels" style="margin-top:10px">내 키로 모델 목록 불러오기</button>
+
+    <div class="note">API 요금은 Claude Pro, ChatGPT Plus 구독과 별도로 사용한 만큼 나와요. 각 사이트에서 사용 한도를 정해 두면 안전해요.</div>
+
+    <div class="row">
+      <button type="submit" class="primary" id="saveset">저장</button>
+      <button type="submit" value="cancel">닫기</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" role="status"></div>
+
+<script type="module">
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem('aihub:'+k); return v == null ? d : JSON.parse(v); }catch{ return d; } },
+  set(k, v){ try{ localStorage.setItem('aihub:'+k, JSON.stringify(v)); }catch{} }
+};
+
+// 앱 목록: api = 앱 안에서 바로 답을 받음, relay = 질문을 복사해서 그 앱에 붙여 넣음
+const AIS = [
+  {id:'claude', name:'Claude', kind:'api', sub:'API로 바로 답변'},
+  {id:'openai', name:'ChatGPT', kind:'api', sub:'API로 바로 답변'},
+  {id:'muse',   name:'Muse',   kind:'relay', sub:'복사해서 붙여 넣기'},
+  {id:'pickle', name:'피클',   kind:'relay', sub:'복사해서 붙여 넣기'}
+];
+const CLAUDE_MODELS = ['claude-opus-5-6','claude-sonnet-5-6','claude-haiku-5-5'];
+
+let cfg = store.get('cfg', {kClaude:'', kOpenai:'', mClaude:'claude-opus-5-6', mOpenai:'', openaiModels:[], targets:{claude:true, openai:true, muse:true, pickle:true}});
+let hist = store.get('hist', {claude:[], openai:[], muse:[], pickle:[]});
+const busy = {};
+
+function toast(t){ const el=$('toast'); el.textContent=t; el.classList.add('on'); clearTimeout(toast.t); toast.t=setTimeout(()=>el.classList.remove('on'),1800); }
+async function copy(text){ try{ await navigator.clipboard.writeText(text); toast('복사했어요'); }catch{ toast('복사하지 못했어요. 길게 눌러 직접 복사해 주세요'); } }
+
+/* ---------- 화면 ---------- */
+function renderTabs(){
+  $('tabs').innerHTML = AIS.map((a,i)=>`<button type="button" role="tab" data-i="${i}" aria-selected="${i===0}"><span class="dot ${busy[a.id]?'busy':''}"></span>${esc(a.name)}</button>`).join('');
+}
+function renderTargets(){
+  $('targets').innerHTML = AIS.map(a=>`<label><input type="checkbox" id="t-${a.id}" ${cfg.targets[a.id]!==false?'checked':''}>${esc(a.name)}</label>`).join('');
+}
+function panelHTML(a){
+  const h = hist[a.id];
+  let body = '';
+  if(!h.length){
+    body = a.kind==='api'
+      ? `<div class="empty">${(a.id==='claude'?cfg.kClaude:cfg.kOpenai) ? '아래에 질문을 입력하면 여기에 답이 나와요.' : '설정에서 API 키를 넣으면 여기서 바로 답을 받을 수 있어요.'}</div>`
+      : `<div class="empty">${esc(a.name)}은 공개 API가 없어서, 질문을 복사해 ${esc(a.name)} 앱에 붙여 넣는 방식이에요.</div>`;
+  }
+  body += h.map((m,i)=>{
+    if(a.kind==='relay') return `<div class="relay"><p>${esc(a.name)} 앱을 열고 붙여 넣으세요.</p><div class="q">${esc(m.content)}</div><button type="button" data-copy="${a.id}:${i}">질문 복사</button></div>`;
+    const cls = m.role==='user' ? 'u' : (m.error ? 'a err' : 'a');
+    const act = m.role==='assistant' && !m.error && m.content ? `<div class="act"><button type="button" data-copy="${a.id}:${i}">복사</button></div>` : '';
+    return `<div class="msg ${cls}">${esc(m.content || (busy[a.id] && i===h.length-1 ? '생각 중…' : ''))}${act}</div>`;
+  }).join('');
+  return `<div class="ph"><h2>${esc(a.name)}</h2><small>${esc(a.sub)}</small></div>${body}`;
+}
+function renderMain(){
+  $('main').innerHTML = AIS.map(a=>`<section class="panel" id="p-${a.id}" aria-label="${esc(a.name)}">${panelHTML(a)}</section>`).join('');
+}
+function renderPanel(id, stick){
+  const el = $('p-'+id); if(!el) return;
+  const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+  el.innerHTML = panelHTML(AIS.find(a=>a.id===id));
+  if(stick || atBottom) el.scrollTop = el.scrollHeight;
+  const tab = $('tabs').querySelector(`[data-i="${AIS.findIndex(a=>a.id===id)}"] .dot`);
+  if(tab) tab.classList.toggle('busy', !!busy[id]);
+}
+
+/* ---------- Claude (Anthropic SDK) ---------- */
+let AnthropicLib = null;
+async function askClaude(){
+  const id='claude';
+  if(!AnthropicLib) AnthropicLib = (await import('https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@1.19.0/+esm')).default;
+  const client = new AnthropicLib({apiKey: cfg.kClaude, dangerouslyAllowBrowser: true});
+  const messages = hist[id].filter(m=>!m.error && m.content).map(m=>({role:m.role, content:m.content}));
+  const out = {role:'assistant', content:''}; hist[id].push(out);
+  const stream = client.beta.messages.stream({
+    model: cfg.mClaude, max_tokens: 16000,
+    output_config: {effort: 'medium'},
+    betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
+    messages
+  });
+  stream.on('text', t => { out.content += t; renderPanel(id); });
+  const final = await stream.finalMessage();
+  if(final.stop_reason === 'refusal') { out.error = true; out.content = out.content || 'Claude가 이 요청에는 답하지 않았어요.'; }
+  else if(final.stop_reason === 'max_tokens') out.content += '\n\n(답이 길어서 중간에 끊겼어요)';
+}
+
+/* ---------- ChatGPT (OpenAI REST, 스트리밍) ---------- */
+async function askOpenAI(){
+  const id='openai';
+  if(!cfg.mOpenai) throw new Error('설정에서 ChatGPT 모델을 골라 주세요. "내 키로 모델 목록 불러오기"를 누르면 목록이 나와요.');
+  const messages = hist[id].filter(m=>!m.error && m.content).map(m=>({role:m.role, content:m.content}));
+  const out = {role:'assistant', content:''}; hist[id].push(out);
+  const res = await fetch('https://api.openai.com/v1/chat/completions', {
+    method:'POST',
+    headers:{'Content-Type':'application/json','Authorization':'Bearer '+cfg.kOpenai},
+    body: JSON.stringify({model: cfg.mOpenai, messages, stream: true})
+  });
+  if(!res.ok){ hist[id].pop(); let msg=res.status+''; try{ msg = (await res.json()).error?.message || msg; }catch{} throw new Error(msg); }
+  const reader = res.body.getReader(); const dec = new TextDecoder(); let buf='';
+  for(;;){
+    const {value, done} = await reader.read(); if(done) break;
+    buf += dec.decode(value, {stream:true});
+    const lines = buf.split('\n'); buf = lines.pop();
+    for(const line of lines){
+      const s = line.trim(); if(!s.startsWith('data:')) continue;
+      const data = s.slice(5).trim(); if(data === '[DONE]') continue;
+      try{ const d = JSON.parse(data).choices?.[0]?.delta?.content; if(d){ out.content += d; renderPanel(id); } }catch{}
+    }
+  }
+}
+
+/* ---------- 보내기 ---------- */
+async function run(id, fn){
+  busy[id] = true; renderPanel(id, true);
+  try{ await fn(); }
+  catch(e){
+    const last = hist[id][hist[id].length-1];
+    if(last && last.role==='assistant' && !last.content) hist[id].pop();
+    hist[id].push({role:'assistant', error:true, content:'오류: '+(e?.message || e)});
+  }
+  busy[id] = false; renderPanel(id, true); store.set('hist', hist);
+}
+
+$('composer').addEventListener('submit', e=>{
+  e.preventDefault();
+  const text = $('q').value.trim(); if(!text) return;
+  const chosen = AIS.filter(a=>$('t-'+a.id).checked);
+  if(!chosen.length){ toast('보낼 AI를 하나 이상 골라 주세요'); return; }
+  for(const a of chosen){
+    if(a.kind==='relay'){ hist[a.id].push({role:'user', content:text}); renderPanel(a.id, true); continue; }
+    if(busy[a.id]) continue;
+    const key = a.id==='claude' ? cfg.kClaude : cfg.kOpenai;
+    hist[a.id].push({role:'user', content:text});
+    if(!key){ hist[a.id].push({role:'assistant', error:true, content:'설정에서 API 키를 먼저 넣어 주세요.'}); renderPanel(a.id, true); continue; }
+    run(a.id, a.id==='claude' ? askClaude : askOpenAI);
+  }
+  store.set('hist', hist);
+  $('q').value=''; autosize();
+  if(chosen.some(a=>a.kind==='relay')) copy(text);
+});
+
+$('q').addEventListener('keydown', e=>{ if(e.key==='Enter' && (e.metaKey||e.ctrlKey)) $('composer').requestSubmit(); });
+function autosize(){ const t=$('q'); t.style.height='auto'; t.style.height=Math.min(t.scrollHeight, innerHeight*0.4)+'px'; }
+$('q').addEventListener('input', autosize);
+
+$('targets').addEventListener('change', e=>{ const id=e.target.id.slice(2); cfg.targets[id]=e.target.checked; store.set('cfg', cfg); });
+
+$('main').addEventListener('click', e=>{
+  const b = e.target.closest('[data-copy]'); if(!b) return;
+  const [id,i] = b.dataset.copy.split(':'); copy(hist[id][+i].content);
+});
+
+/* 탭 ↔ 스와이프 */
+$('tabs').addEventListener('click', e=>{
+  const b = e.target.closest('button'); if(!b) return;
+  $('main').children[+b.dataset.i].scrollIntoView({behavior:'smooth', inline:'start', block:'nearest'});
+});
+$('main').addEventListener('scroll', ()=>{
+  const m=$('main'); const i=Math.round(m.scrollLeft / m.clientWidth);
+  $('tabs').querySelectorAll('button').forEach((b,j)=>b.setAttribute('aria-selected', j===i));
+}, {passive:true});
+
+$('newchat').addEventListener('click', ()=>{
+  if(Object.values(busy).some(Boolean)){ toast('답을 받는 중이에요. 끝난 뒤 눌러 주세요'); return; }
+  hist = {claude:[], openai:[], muse:[], pickle:[]}; store.set('hist', hist); renderMain(); toast('새 대화를 시작했어요');
+});
+
+/* ---------- 설정 ---------- */
+function fillModels(){
+  const cm = [...new Set([...CLAUDE_MODELS, cfg.mClaude])];
+  $('m-claude').innerHTML = cm.map(m=>`<option ${m===cfg.mClaude?'selected':''}>${esc(m)}</option>`).join('');
+  const om = cfg.openaiModels.length ? cfg.openaiModels : (cfg.mOpenai ? [cfg.mOpenai] : []);
+  $('m-openai').innerHTML = om.length ? om.map(m=>`<option ${m===cfg.mOpenai?'selected':''}>${esc(m)}</option>`).join('') : '<option value="">먼저 목록을 불러오세요</option>';
+}
+$('openset').addEventListener('click', ()=>{
+  $('k-claude').value = cfg.kClaude; $('k-openai').value = cfg.kOpenai; fillModels(); $('settings').showModal();
+});
+$('loadmodels').addEventListener('click', async ()=>{
+  const key = $('k-openai').value.trim(); if(!key){ toast('OpenAI 키를 먼저 넣어 주세요'); return; }
+  $('loadmodels').textContent='불러오는 중…';
+  try{
+    const r = await fetch('https://api.openai.com/v1/models', {headers:{Authorization:'Bearer '+key}});
+    if(!r.ok) throw new Error(r.status);
+    const ids = (await r.json()).data.map(m=>m.id)
+      .filter(id=>/^(gpt-|chatgpt-|o\d)/.test(id) && !/(audio|realtime|transcribe|tts|image|search|embedding|instruct)/.test(id))
+      .sort().reverse();
+    cfg.openaiModels = ids; if(!ids.includes(cfg.mOpenai)) cfg.mOpenai = ids.find(i=>!/(mini|nano)/.test(i)) || ids[0] || '';
+    fillModels(); toast(ids.length+'개 모델을 찾았어요');
+  }catch(e){ toast('불러오지 못했어요. 키를 확인해 주세요'); }
+  $('loadmodels').textContent='내 키로 모델 목록 불러오기';
+});
+$('setform').addEventListener('submit', e=>{
+  if(e.submitter?.id !== 'saveset') return;
+  cfg.kClaude = $('k-claude').value.trim(); cfg.kOpenai = $('k-openai').value.trim();
+  cfg.mClaude = $('m-claude').value; cfg.mOpenai = $('m-openai').value;
+  store.set('cfg', cfg); renderMain(); toast('저장했어요');
+});
+
+renderTabs(); renderTargets(); renderMain();
+if(!cfg.kClaude && !cfg.kOpenai) setTimeout(()=>$('openset').click(), 300);
+}
+</script>
+</body>
+</html>
